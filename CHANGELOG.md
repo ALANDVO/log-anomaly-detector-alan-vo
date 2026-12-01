@@ -1,8 +1,16 @@
 # Changelog
 
+## 1.10.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.9.0 — work-in-progress checkpoint
 
 Partial code published for continued development. Known issues: STATUS.md.
+
+### Fixed
+- Backend: Non-anomaly logs now always report severity `low`; previously a log with `is_anomaly=False` could be labeled `medium`/`high`/`critical` when `anomaly_threshold` was configured above a severity band. Severity bands are now gated behind the anomaly classification in `AnomalyDetector.evaluate()`.
+- Backend: Added regression test `test_non_anomaly_never_gets_elevated_severity` in `backend/tests/test_thresholds.py`.
 
 ## 1.8.0 — work-in-progress checkpoint
 

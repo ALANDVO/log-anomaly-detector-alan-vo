@@ -138,11 +138,17 @@ class AnomalyDetector:
 
         final = min(1.0, round(raw_score, 3))
         is_anom = final >= thresholds["anomaly_threshold"]
-        sev = (
-            "critical" if final >= thresholds["severity_critical"]
-            else ("high" if final >= thresholds["severity_high"]
-            else ("medium" if final >= thresholds["severity_medium"] else "low"))
-        )
+        # Severity bands only apply to logs classified as anomalies. A non-anomaly
+        # must never carry an elevated severity, even if its raw score exceeds a
+        # severity boundary while anomaly_threshold is configured higher.
+        if not is_anom:
+            sev = "low"
+        else:
+            sev = (
+                "critical" if final >= thresholds["severity_critical"]
+                else ("high" if final >= thresholds["severity_high"]
+                else ("medium" if final >= thresholds["severity_medium"] else "low"))
+            )
         if not is_anom and not reasons: reasons.append("Nominal operational baseline")
 
         return AnomalyVerdict(is_anomaly=is_anom, anomaly_score=final, severity=sev, reasons=reasons, template_id=template_id)
