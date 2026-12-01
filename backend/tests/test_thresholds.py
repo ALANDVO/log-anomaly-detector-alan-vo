@@ -212,3 +212,29 @@ def test_detector_threshold_cache_invalidation():
     # Next call should fetch fresh from DB
     thresholds2 = AnomalyDetector._get_thresholds()
     assert thresholds2["anomaly_threshold"] == original_anomaly_threshold
+
+def test_non_anomaly_never_gets_elevated_severity():
+    """Regression: raising anomaly_threshold above a severity band must not
+    label a non-anomaly log with medium/high/critical severity."""
+    from app.core.database import transaction
+
+    # Raise anomaly_threshold above severity_medium (0.40) so a mid score is not an anomaly.
+    with transaction() as conn:
+        conn.execute(
+            "UPDATE threshold_config SET config_value = 0.90 WHERE config_key = 'anomaly_threshold'"
+        )
+    AnomalyDetector.invalidate_threshold_cache()
+
+    # ERROR level (0.25) + first-occurrence rarity (0.35) = 0.60 raw score.
+    # 0.60 < 0.90 anomaly_threshold -> not an anomaly, but 0.60 >= severity_medium (0.40).
+    verdict = AnomalyDetector.evaluate(
+        service="test-service",
+        level="ERROR",
+        message="Something failed",
+        template_id="tpl_never_seen_before",
+        timestamp_iso="2026-10-07T12:00:00",
+    )
+
+    assert verdict.anomaly_score >= 0.40  # would have been "medium" under old logic
+    assert not verdict.is_anomaly
+    assert verdict.severity == "low"

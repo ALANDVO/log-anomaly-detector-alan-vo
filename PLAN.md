@@ -42,6 +42,18 @@ Implementation: `backend/app/core/database.py: add threshold_config table to ini
 
 Tests: `backend/tests/test_thresholds.py: new test file for threshold CRUD and detector integration`, `frontend/src/__tests__/ThresholdView.test.tsx: new frontend test`
 
+### detector-severity-consistency-fix — Non-anomaly logs must never carry elevated severity
+
+Status: done
+
+Acceptance:
+- A log with is_anomaly=False always reports severity 'low'
+- Raising anomaly_threshold above a severity band no longer mislabels non-anomalies
+
+Implementation: `backend/app/services/detector.py: gate severity bands behind is_anom in AnomalyDetector.evaluate`
+
+Tests: `backend/tests/test_thresholds.py: test_non_anomaly_never_gets_elevated_severity`
+
 ---
 
 Alan Vo · [alanvo.net](https://alanvo.net) · [X: @alanvoasi](https://x.com/alanvoasi)
