@@ -52,7 +52,7 @@ Acceptance:
 
 Implementation: `backend/app/services/detector.py: gate severity bands behind is_anom in AnomalyDetector.evaluate`
 
-Tests: `backend/tests/test_thresholds.py: test_non_anomaly_never_gets_elevated_severity`
+Tests: `backend/tests/test_thresholds.py: test_non_anomaly_never_gets_elevated_severity`, `backend/tests/test_thresholds.py: test_anomaly_severity_classification`
 
 ---
 
