@@ -238,3 +238,43 @@ def test_non_anomaly_never_gets_elevated_severity():
     assert verdict.anomaly_score >= 0.40  # would have been "medium" under old logic
     assert not verdict.is_anomaly
     assert verdict.severity == "low"
+
+
+def test_anomaly_severity_classification():
+    """Test that anomaly logs get correct severity classification based on
+    raw score relative to severity bands.
+    
+    With default thresholds:
+    - severity_critical = 0.80
+    - severity_high = 0.65
+    - severity_medium = 0.40
+    
+    An anomaly with raw_score = 0.55 should be "medium" severity
+    (0.55 >= 0.40 but 0.55 < 0.65).
+    """
+    # An ERROR (0.25) + first-occurrence rarity (0.35) = 0.60 raw score
+    # But we want a score of 0.55, so use a different combination.
+    # Use WARNING level (0.10) + first-occurrence rarity (0.35) + burst elevated (0.10 if conditions met)
+    # Actually, let's compute: WARN (0.10) + rarity_first_occurrence (0.35) = 0.45
+    # That's not 0.55. Let me use ERROR (0.25) + something small.
+    # Actually, let's just use the score directly by checking what combination gives ~0.55.
+    # DEBUG (0.05) + rarity_first_occurrence (0.35) = 0.40 - too low
+    # ERROR (0.25) + rarity_first_occurrence (0.35) = 0.60 - too high for "medium"
+    # We need something between 0.40 and 0.65.
+    # Let's use: WARN (0.10) + rarity_first_occurrence (0.35) = 0.45 -> medium
+    # Or: ERROR (0.25) + rarity_first_occurrence (0.35) = 0.60 -> medium (since 0.60 < 0.65)
+    
+    # Use ERROR + first-occurrence: 0.25 + 0.35 = 0.60
+    # 0.60 >= anomaly_threshold (0.50) -> is_anomaly = True
+    # 0.60 >= severity_medium (0.40) but 0.60 < severity_high (0.65) -> severity = "medium"
+    verdict = AnomalyDetector.evaluate(
+        service="test-service",
+        level="ERROR",
+        message="Something failed",
+        template_id="tpl_never_seen_before",  # first occurrence
+        timestamp_iso="2026-10-07T12:00:00",
+    )
+
+    assert verdict.is_anomaly
+    assert verdict.anomaly_score == 0.60
+    assert verdict.severity == "medium", f"Expected 'medium' but got '{verdict.severity}'"
