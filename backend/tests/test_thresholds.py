@@ -278,3 +278,30 @@ def test_anomaly_severity_classification():
     assert verdict.is_anomaly
     assert verdict.anomaly_score == 0.60
     assert verdict.severity == "medium", f"Expected 'medium' but got '{verdict.severity}'"
+
+
+def test_non_anomaly_info_level_never_gets_elevated_severity():
+    """Regression: even with INFO level, non-anomaly logs must always report
+    severity 'low', regardless of raw score, when anomaly_threshold is configured high."""
+    from app.core.database import transaction
+
+    # Raise anomaly_threshold above all severity bands so any mid score is not an anomaly.
+    with transaction() as conn:
+        conn.execute(
+            "UPDATE threshold_config SET config_value = 0.95 WHERE config_key = 'anomaly_threshold'"
+        )
+    AnomalyDetector.invalidate_threshold_cache()
+
+    # INFO level (0.05) + first-occurrence rarity (0.35) = 0.40 raw score.
+    # 0.40 < 0.95 anomaly_threshold -> not an anomaly.
+    # Even though 0.40 >= severity_medium (0.40), non-anomaly must get "low".
+    verdict = AnomalyDetector.evaluate(
+        service="test-service",
+        level="INFO",
+        message="Normal operation",
+        template_id="tpl_never_seen_before",
+        timestamp_iso="2026-10-07T12:00:00",
+    )
+
+    assert not verdict.is_anomaly
+    assert verdict.severity == "low"
